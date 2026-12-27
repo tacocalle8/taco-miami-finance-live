@@ -77,7 +77,7 @@
     <section id="movimientos" class="page"><div class="page-title"><div><h2>Movimientos</h2><p>Registros bancarios automáticos y entradas manuales</p></div></div><div class="grid two"><form id="movementForm" class="card"><h3 class="section-title">Agregar movimiento manual</h3><div class="form-grid"><div class="field"><label>Fecha</label><input id="mvDate" type="date" required></div><div class="field"><label>Tipo</label><select id="mvType"><option value="income">Ingreso</option><option value="expense">Gasto</option></select></div><div class="field"><label>Tienda</label><select id="mvStore"><option>Shell</option><option>Food Truck Original</option></select></div><div class="field"><label>Monto</label><input id="mvAmount" type="number" min="0" step="0.01" required></div><div class="field full"><label>Descripción</label><input id="mvDescription" required placeholder="Ej. renta, compra o venta en efectivo"></div></div><button class="btn btn-green" style="margin-top:12px" type="submit">Guardar movimiento</button></form><div class="card"><h3 class="section-title">Historial manual</h3><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Tienda</th><th>Descripción</th><th>Monto</th><th></th></tr></thead><tbody id="movementRows"></tbody></table></div></div></div></section>
 
     <section id="propiedades" class="page">
-      <div class="page-title"><div><h2>Ventas por propiedad</h2><p>Calendario de visitas 2026 + ventas automáticas del Clover utilizado en cada evento</p></div></div>
+      <div class="page-title"><div><h2>Ventas por propiedad</h2><p>Calendario de visitas + ventas automáticas del Clover utilizado en cada evento</p></div><div class="field"><label for="propertyYear">Año</label><select id="propertyYear"><option value="2026">2026</option><option value="2027">2027</option></select></div></div>
       <div id="propertyCards" class="grid property-grid" style="margin-bottom:14px"></div>
       <div id="propertyDetail" class="card" style="margin-bottom:14px" hidden>
         <div class="property-detail-head"><div><h3 id="propertyDetailTitle">Detalle de propiedad</h3><p class="property-note">Visitas realizadas y ventas registradas</p></div><button id="propertyDetailClose" class="btn btn-light" type="button">Cerrar</button></div>
@@ -130,14 +130,14 @@
     const $=id=>document.getElementById(id),money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(value)||0),centsMoney=value=>money((Number(value)||0)/100),today=()=>new Date().toISOString().slice(0,10);
     const emptyCashTotal=()=>({paymentsCents:0,tipsCents:0,taxCents:0,feesCents:0,refundAmountCents:0,refundsCents:0,refundedTaxCents:0,netSalesCents:0,netCents:0,transactions:0,refunds:0});
     const emptyCloverTotal=()=>({...emptyCashTotal(),cash:emptyCashTotal()});
-    const STORE_KEY='tacoMiamiFinanceV2';let state={movements:[],properties:[],tax:[]},bankAccounts=[],bankTransactions=[],appConfig={},cloverData={month:today().slice(0,7),merchants:[],payments:[],refunds:[],summary:{byStore:{},total:emptyCloverTotal()}},reportCloverData=null,propertyData={year:2026,visits:[],properties:[]},taxData={year:Number(today().slice(0,4)),quarters:[]},currentCloverTotal=emptyCloverTotal(),selectedPropertyName='',cloverAutoSyncing=false,cloverLiveTimer=null,bankAutoSyncing=false,bankLiveTimer=null,reportCloverRequest=0;
+    const STORE_KEY='tacoMiamiFinanceV2';let state={movements:[],properties:[],tax:[]},bankAccounts=[],bankTransactions=[],appConfig={},cloverData={month:today().slice(0,7),merchants:[],payments:[],refunds:[],summary:{byStore:{},total:emptyCloverTotal()}},reportCloverData=null,propertyData={year:Math.max(2026,Math.min(2027,Number(today().slice(0,4)))),visits:[],properties:[]},taxData={year:Number(today().slice(0,4)),quarters:[]},currentCloverTotal=emptyCloverTotal(),selectedPropertyName='',cloverAutoSyncing=false,cloverLiveTimer=null,bankAutoSyncing=false,bankLiveTimer=null,reportCloverRequest=0;
     try{state={...state,...JSON.parse(localStorage.getItem(STORE_KEY)||'{}')}}catch{}
     const save=()=>localStorage.setItem(STORE_KEY,JSON.stringify(state));
     function showNotice(message,type='info',timeout=0){const box=$('notice');box.textContent=message;box.className=`notice show ${type}`;if(timeout)setTimeout(()=>box.className='notice',timeout)}
     function api(path,options={}){return fetch(path,{credentials:'same-origin',headers:{'Content-Type':'application/json',...(options.headers||{})},...options}).then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok){const error=new Error(data.error||`Error ${response.status}`);error.code=data.code;error.requestId=data.requestId;throw error}return data})}
     function setBusy(button,busy,label){button.disabled=busy;if(busy)button.innerHTML='<span class="spinner"></span>';else button.textContent=label}
     function activatePage(page){document.querySelectorAll('.tab,.page').forEach(el=>el.classList.remove('active'));document.querySelector(`.tab[data-page="${page}"]`)?.classList.add('active');$(page)?.classList.add('active')}
-    document.querySelectorAll('.tab').forEach(tab=>tab.addEventListener('click',()=>activatePage(tab.dataset.page)));['mvDate','propDate','taxDate'].forEach(id=>$(id).value=today());$('cloverMonth').value=today().slice(0,7);$('expenseReportMonth').value=today().slice(0,7);$('expenseReportMonth').addEventListener('change',()=>{renderExpenseReports();loadReportCloverData()});$('purchaseSearch').addEventListener('input',renderExpenseReports);
+    $('propertyYear').value=String(propertyData.year);$('propertyYear').addEventListener('change',()=>{selectedPropertyName='';loadPropertyData()});document.querySelectorAll('.tab').forEach(tab=>tab.addEventListener('click',()=>activatePage(tab.dataset.page)));['mvDate','propDate','taxDate'].forEach(id=>$(id).value=today());$('cloverMonth').value=today().slice(0,7);$('expenseReportMonth').value=today().slice(0,7);$('expenseReportMonth').addEventListener('change',()=>{renderExpenseReports();loadReportCloverData()});$('purchaseSearch').addEventListener('input',renderExpenseReports);
     $('propertyCards').addEventListener('click',event=>{const card=event.target.closest('[data-property-card]');if(!card)return;selectedPropertyName=decodeURIComponent(card.dataset.propertyCard);renderProperties();$('propertyDetail').scrollIntoView({behavior:'smooth',block:'start'})});
     $('propertyDetailClose').addEventListener('click',()=>{selectedPropertyName='';renderProperties()});
 
@@ -149,7 +149,7 @@
 
     async function loadCloverData({autoSync=true}={}){try{const month=$('cloverMonth').value||today().slice(0,7),data=await api(`/api/clover/summary?month=${encodeURIComponent(month)}&limit=100`);cloverData=data;if($('expenseReportMonth').value===data.month)reportCloverData=data;if(data.month===today().slice(0,7))currentCloverTotal=data.summary?.total||emptyCloverTotal();renderClover();renderAll();const stale=(data.merchants||[]).some(merchant=>!merchant.last_synced_at||Date.now()-new Date(merchant.last_synced_at).getTime()>2*60*1000);if(autoSync&&stale&&!cloverAutoSyncing)await syncClover(true)}catch(error){if(error.code!=='AUTH_REQUIRED')showNotice(`Clover: ${error.message}`,'err')}}
     async function loadReportCloverData(){const month=$('expenseReportMonth').value||today().slice(0,7);if(cloverData.month===month){reportCloverData=cloverData;renderExpenseReports();return}const request=++reportCloverRequest;try{const data=await api(`/api/clover/summary?month=${encodeURIComponent(month)}&limit=1`);if(request!==reportCloverRequest)return;reportCloverData=data;renderExpenseReports()}catch(error){if(error.code!=='AUTH_REQUIRED')showNotice(`Clover: ${error.message}`,'err')}}
-    async function loadPropertyData(){try{propertyData=await api('/api/properties/summary?year=2026');renderProperties()}catch(error){if(error.code!=='AUTH_REQUIRED')showNotice(`Propiedades: ${error.message}`,'err')}}
+    async function loadPropertyData(){try{const year=$('propertyYear').value;const data=await api(`/api/properties/summary?year=${year}`);if($('propertyYear').value!==year)return;propertyData=data;renderProperties()}catch(error){if(error.code!=='AUTH_REQUIRED')showNotice(`Propiedades: ${error.message}`,'err')}}
     async function loadTaxData(){try{const year=Number(today().slice(0,4));taxData=await api(`/api/tax/summary?year=${year}`);renderTax()}catch(error){if(error.code!=='AUTH_REQUIRED')showNotice(`Sales Tax: ${error.message}`,'err')}}
     function renderClover(){
       const merchants=cloverData.merchants||[],total=cloverData.summary?.total||emptyCloverTotal(),connected=merchants.length;
@@ -238,11 +238,11 @@
     function renderProperties(){
       const order=['Céntrico Doral','Mirador Doral','Windsor Doral','Remi on the River','Grove Station','Solena Miramar','AMLI 8800','Universidad de Miami'];
       const automatic=new Map((propertyData.properties||[]).map(item=>[item.propertyName,item]));
-      const manualNames=state.properties.map(item=>item.name).filter(name=>!order.includes(name));
+      const manualNames=state.properties.filter(item=>item.date.startsWith(String(propertyData.year))).map(item=>item.name).filter(name=>!order.includes(name));
       const names=[...order,...new Set(manualNames)];
       $('propertyCards').innerHTML=names.map(name=>{
         const summary=automatic.get(name)||{};
-        const manualRows=state.properties.filter(item=>item.name===name);
+        const manualRows=state.properties.filter(item=>item.name===name&&item.date.startsWith(String(propertyData.year)));
         const manualTotal=manualRows.reduce((sum,item)=>sum+Number(item.amount||0),0);
         const total=Number(summary.netSalesCents||0)/100+manualTotal;
         const detail=summary.visits?`${summary.completedVisits||0}/${summary.visits} visitas con ventas · ${summary.transactions||0} pagos`:`${manualRows.length} ingreso(s) manual(es)`;
@@ -254,7 +254,7 @@
         const manual=state.properties.filter(item=>item.date===visit.date&&item.name===visit.propertyName).reduce((sum,item)=>sum+Number(item.amount||0),0);
         const hasSales=Number(visit.transactions||0)>0||Number(visit.refunds||0)>0||manual>0;
         const future=visit.date>=today();
-        const status=hasSales?['income','Visitada']:future?['upcoming',visit.date===today()?'Hoy':'Próxima']:['missing','Sin ventas Clover'];
+        const status=hasSales?['income','Visitada']:future?['upcoming',visit.date===today()?'Hoy':visit.date.startsWith('2027-')?'Aprobada · Próxima':'Próxima']:['missing','Sin ventas Clover'];
         const formatted=new Intl.DateTimeFormat('es-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(`${visit.date}T12:00:00Z`));
         const cloverStore=visit.storeKey==='shell'?'Clover Shell':'Food Truck Original';
         return `<tr><td><div class="date-main">${escapeHtml(formatted)}</div><div class="date-sub">${escapeHtml(visit.eventTime)}</div></td><td><strong>${escapeHtml(visit.propertyName)}</strong><div class="date-sub">${cloverStore}</div></td><td><span class="pill ${status[0]}">${status[1]}</span></td><td>${visit.transactions||0}</td><td>${centsMoney(visit.netCents)}</td><td class="green"><strong>${centsMoney(visit.netSalesCents)}</strong></td><td>${centsMoney(visit.taxCents)}</td><td>${centsMoney(visit.tipsCents)}</td><td class="red">${centsMoney(visit.refundsCents)}</td><td>${money(manual)}</td><td class="green"><strong>${money(Number(visit.netSalesCents||0)/100+manual)}</strong></td></tr>`;
