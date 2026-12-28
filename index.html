@@ -80,7 +80,7 @@
       <div class="page-title"><div><h2>Ventas por propiedad</h2><p>Calendario de visitas + ventas automáticas del Clover utilizado en cada evento</p></div><div class="field"><label for="propertyYear">Año</label><select id="propertyYear"><option value="2026">2026</option><option value="2027">2027</option></select></div></div>
       <div id="propertyCards" class="grid property-grid" style="margin-bottom:14px"></div>
       <div id="propertyDetail" class="card" style="margin-bottom:14px" hidden>
-        <div class="property-detail-head"><div><h3 id="propertyDetailTitle">Detalle de propiedad</h3><p class="property-note">Visitas realizadas y ventas registradas</p></div><button id="propertyDetailClose" class="btn btn-light" type="button">Cerrar</button></div>
+        <div class="property-detail-head"><div><h3 id="propertyDetailTitle">Detalle de propiedad</h3><p class="property-note">Visitas realizadas y ventas registradas</p><p id="propertyDetailContact" class="property-note" hidden></p></div><button id="propertyDetailClose" class="btn btn-light" type="button">Cerrar</button></div>
         <div id="propertyDetailTotals" class="grid property-detail-summary"></div>
         <div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>Fecha</th><th>Clover</th><th>Pagos</th><th>Total cobrado</th><th>Venta neta</th><th>Sales tax</th><th>Propinas</th><th>Reembolsos</th><th>Efectivo / otro</th><th>Total final</th></tr></thead><tbody id="propertyDetailRows"></tbody></table></div>
       </div>
@@ -227,6 +227,9 @@
       const manualTotal=state.properties.filter(item=>item.name===name&&completed.some(visit=>visit.date===item.date)).reduce((sum,item)=>sum+Number(item.amount||0),0);
       const netSales=centsTotal('netSalesCents')/100+manualTotal;
       $('propertyDetailTitle').textContent=name;
+      const contact=$('propertyDetailContact');
+      contact.hidden=name!=='Remi on the River';
+      contact.textContent=contact.hidden?'':'Contacto: Assistant Manager · remiontheriveramgr@greystar.com';
       $('propertyDetailTotals').innerHTML=`<div class="metric"><div class="label">VENTA NETA ACUMULADA</div><div class="value green">${money(netSales)}</div><small>${completed.length} visita(s) con ventas</small></div><div class="metric"><div class="label">TOTAL COBRADO</div><div class="value">${centsMoney(centsTotal('netCents'))}</div><small>Clover después de reembolsos</small></div><div class="metric"><div class="label">SALES TAX</div><div class="value">${centsMoney(centsTotal('taxCents'))}</div><small>Acumulado</small></div><div class="metric"><div class="label">PROPINAS</div><div class="value">${centsMoney(centsTotal('tipsCents'))}</div><small>Acumuladas</small></div><div class="metric"><div class="label">PAGOS</div><div class="value">${completed.reduce((sum,visit)=>sum+Number(visit.transactions||0),0)}</div><small>Transacciones Clover</small></div>`;
       $('propertyDetailRows').innerHTML=completed.length?completed.map(visit=>{
         const manual=state.properties.filter(item=>item.date===visit.date&&item.name===name).reduce((sum,item)=>sum+Number(item.amount||0),0);
